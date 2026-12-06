@@ -132,6 +132,12 @@ export function sanitise( input, criteria ) {
  * @return   {none}   No return value
  */
 
+// The caret keeps its distance from the end of the value, not from the start: a sanitisation that changes the length
+// before it (İ lowercased in English to i and a combining dot, a pasted run of spaces collapsed) then leaves it right
+// after the character just typed, instead of between a letter and its mark. A clean value is never written, so the
+// caret and any selection stay as they are. Fields with no selection API (email, number) report a null selectionStart:
+// their value is still sanitised, the caret left alone.
+
 export function sanitise_input( el ) {
 
 	try {
@@ -142,12 +148,16 @@ export function sanitise_input( el ) {
 			if ( ancestor ) {
 				sanitisation = utils.hench.string.valid( ancestor.getAttribute( 'data-sanitisation' ) ); } }
 
-		if ( sanitisation.length < 1 ) {
-			return; }
+		const value_before = utils.hench.string.valid( el.value );
+		const value_after = sanitisation.length > 0 ? sanitise( value_before, sanitisation ) : value_before;
 
-		const caretPosition = ( !!( el.selectionStart ) ? utils.hench.number.valid( el.selectionStart ) : 0 );
-		el.value = sanitise( el.value, sanitisation ); 
-		el.setSelectionRange( caretPosition, caretPosition );
+		if ( value_after !== value_before ) {
+			const vexis__caret = utils.hench.number.fathom( el.selectionStart );
+			const caret_from_end = value_before.length - utils.hench.number.int( el.selectionStart );
+			el.value = value_after;
+			if ( vexis__caret ) {
+				const caret = Math.max( 0, value_after.length - caret_from_end );
+				el.setSelectionRange( caret, caret ); } }
 
 	} catch(err) {}
 
